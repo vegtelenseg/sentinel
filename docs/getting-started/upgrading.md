@@ -6,7 +6,7 @@ This guide covers version-to-version changes. For migrating from other libraries
 
 ---
 
-## 1.1 → next
+## 1.1 → 1.2
 
 **Additive.** [`authorize()`](/guides/nestjs) is a framework-agnostic decision core (async loaders, `evaluateAsync()`, `onDeny` / `onAllow`) for a guard you write yourself. Nest `createAuthorizeDecorator()` now works on a class as well as a method.
 

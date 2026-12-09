@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-09
+
 ### Added
 
 - `authorize()`: a framework-agnostic decision core (async subject and resource loaders, `evaluateAsync`, fail closed, `onDeny` and `onAllow` hooks) for writing your own guard with dependency injection and your own exceptions. `createAuthGuard` is unchanged (#33)
