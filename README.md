@@ -97,6 +97,8 @@ app.post(
 );
 ```
 
+NestJS: use `createAuthGuard()` and `@Authorize` from `@siremzam/sentinel/middleware/nestjs`, or `authorize()` (async loaders, dependency injection, your own exceptions) to write your own guard. See the [NestJS guide](https://vegtelenseg.github.io/sentinel/guides/nestjs).
+
 → Continue in the [Quickstart](https://vegtelenseg.github.io/sentinel/getting-started/quickstart) for schema design, ABAC conditions, multitenancy, and `explain()`.
 
 ---
