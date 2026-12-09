@@ -11,10 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `authorize()`: a framework-agnostic decision core (async subject and resource loaders, `evaluateAsync`, fail closed, `onDeny` and `onAllow` hooks) for writing your own guard with dependency injection and your own exceptions. `createAuthGuard` is unchanged (#33)
+- `authorize()`: a framework-agnostic decision core, exported from the package root alongside the `AuthorizeMeta`, `AuthorizeOptions` and `Denial` types (async subject and resource loaders, `evaluateAsync`, fail closed, `onDeny` and `onAllow` hooks) for writing your own guard with dependency injection and your own exceptions. `createAuthGuard` is unchanged (#33)
 - `createAuthorizeDecorator()` now returns `ClassDecorator & MethodDecorator`; a method-level decorator overrides the class-level one, and a subclass inherits its base class's decorator (#33)
 - `getAuthorizeMetadata<S>()` accepts a schema type parameter and returns `AuthorizeMeta<S>`, so its result can be passed straight to `authorize()` (#33)
-
 - `authorize()` option `onAllowError(error, decision)` reports a failed `onAllow` audit hook; the outcome is unchanged
 - `createAuthGuard()` option `denyUnannotated` (default `false`) denies requests whose handler and controller have no `@Authorize` metadata
 
