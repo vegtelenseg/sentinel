@@ -6,6 +6,18 @@ This guide covers version-to-version changes. For migrating from other libraries
 
 ---
 
+## 1.1 → 1.2
+
+**Additive.** [`authorize()`](/guides/nestjs) is a framework-agnostic decision core (async loaders, `evaluateAsync()`, `onDeny` / `onAllow`) for a guard you write yourself. Nest `createAuthorizeDecorator()` now works on a class as well as a method.
+
+`Denial` is a **discriminated union**, not a flat object: `decision` exists only when `reason` is `"denied"`, `cause` only when `reason` is `"error"`. Narrow on `reason` instead of optional fields.
+
+`@Authorize` on a getter or setter now **throws** at decoration time. Previously it was a silent no-op that left the route unprotected; accessors are never route handlers. Method and class targets are unchanged. Metadata returned by `getAuthorizeMetadata()` is frozen.
+
+→ [NestJS](/guides/nestjs) · [Types](/reference/types)
+
+---
+
 ## 1.0 → 1.1
 
 **No code changes required.** `RuleBuilder.actions()` now accepts wildcard patterns (`invoice:*`, `*:read`) without a cast. Existing `"invoice:*" as Schema["actions"]` still typechecks. `evaluate()` / `permitted()` still take concrete schema actions.

@@ -48,19 +48,18 @@ const decision = await engine.evaluateAsync(
 
 ## Middleware note
 
-Express `guard()` uses sync `evaluate()` today. For async conditions, evaluate in your handler or wrap middleware that awaits `evaluateAsync()`.
+Express `guard()`, Fastify, Hono, and Nest `createAuthGuard()` use sync `evaluate()`. For async conditions, use [`authorize()`](./nestjs.md) (it always calls `evaluateAsync()`), or await `evaluateAsync()` in the handler.
 
 ```typescript
-app.post("/reports/export", async (req, res) => {
-  const decision = await engine.evaluateAsync(
-    req.user,
-    "report:export",
-    "report",
-    {},
-    req.headers["x-tenant-id"] as string,
-  );
-  if (!decision.allowed) return res.status(403).json({ error: decision.reason });
-  // ...
+await authorize(req, { action: "report:export", resource: "report" }, {
+  engine,
+  getSubject: (r) => r.user,
+  getTenantId: (r) => r.headers["x-tenant-id"] as string,
+  onDeny: (denial) => {
+    const message = denial.reason === "denied" ? denial.decision.reason : "Forbidden";
+    res.status(denial.reason === "unauthenticated" ? 401 : 403).json({ error: message });
+    throw new Error("refused");
+  },
 });
 ```
 

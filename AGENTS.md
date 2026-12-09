@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Package | `@siremzam/sentinel` |
-| Version | 1.1.0 (stable semver) |
+| Version | 1.2.0 (stable semver) |
 | Repo | https://github.com/vegtelenseg/sentinel |
 | Docs site | https://vegtelenseg.github.io/sentinel/ |
 | Playground | https://vegtelenseg.github.io/sentinel-example/ |
@@ -59,7 +59,8 @@ npm install @siremzam/sentinel
 | `@siremzam/sentinel/middleware/express` | `guard()` |
 | `@siremzam/sentinel/middleware/fastify` | `guard()` |
 | `@siremzam/sentinel/middleware/hono` | `guard()` |
-| `@siremzam/sentinel/middleware/nestjs` | `SentinelGuard`, decorators |
+| `@siremzam/sentinel/middleware/nestjs` | `createAuthGuard`, `createAuthorizeDecorator` (method or class), `getAuthorizeMetadata` (frozen) |
+| `@siremzam/sentinel` | `authorize()`: framework-agnostic decision core for a guard you write yourself (DI, async loaders, own exception) |
 | `@siremzam/sentinel/server` | `createAuthServer()` HTTP microservice |
 
 Node ≥ 18. ESM + CJS. `sideEffects: false`.
@@ -271,7 +272,7 @@ Use `explain()` when user reports wrong access — do not grep codebase.
 
 - Deny by default
 - Fail-closed on condition errors
-- Rules frozen after `addRule()`
+- Rules frozen after `addRule()`; Nest `@Authorize` metadata frozen on insert
 - `createAuthServer()` has optional `authenticate` hook — without it, server allows all callers (internal network only)
 
 ---
@@ -281,8 +282,9 @@ Use `explain()` when user reports wrong access — do not grep codebase.
 | Path | Contents |
 |---|---|
 | `src/engine.ts` | Evaluation pipeline, cache, explain |
+| `src/authorize.ts` | `authorize()`, `AuthorizeMeta`, `Denial`, `AuthorizeOptions` |
 | `src/policy-builder.ts` | `RuleBuilder`, `allow`, `deny`, `createPolicyFactory` |
-| `src/types.ts` | All public types |
+| `src/types.ts` | Engine public types |
 | `src/role-hierarchy.ts` | Role inheritance |
 | `src/serialization.ts` | JSON import/export, `ConditionRegistry` |
 | `src/server.ts` | Standalone HTTP auth server |
