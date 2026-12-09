@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `createAuthorizeDecorator()` now returns `ClassDecorator & MethodDecorator`; a method-level decorator overrides the class-level one, and a subclass inherits its base class's decorator (#33)
 - `getAuthorizeMetadata<S>()` accepts a schema type parameter and returns `AuthorizeMeta<S>`, so its result can be passed straight to `authorize()` (#33)
 
+- `authorize()` option `onAllowError(error, decision)` reports a failed `onAllow` audit hook; the outcome is unchanged
+- `createAuthGuard()` option `denyUnannotated` (default `false`) denies requests whose handler and controller have no `@Authorize` metadata
+
+### Changed
+
+- `@Authorize` stores frozen metadata, and now **throws at decoration time** on a getter or setter. Before, that was a silent no-op that left the route unprotected; an accessor is never a Nest route handler. Decorating a method or class is unchanged.
+
 ## [1.1.0] - 2026-09-11
 
 ### Added

@@ -113,6 +113,35 @@ JSON-safe slice of a [`Decision`](#decision) for log pipelines — from [`toAudi
 
 ---
 
+## AuthorizeMeta
+
+Action and resource for one `authorize()` call. Also the shape returned by [`getAuthorizeMetadata()`](./middleware.md).
+
+| Field | Description |
+|---|---|
+| `action` | Schema action, e.g. `"invoice:approve"` |
+| `resource` | Schema resource kind, e.g. `"invoice"` |
+
+---
+
+## Denial
+
+Why [`authorize()`](./middleware.md) refused a request. Narrow on `reason`:
+
+| `reason` | Extra fields |
+|---|---|
+| `"unauthenticated"` | none |
+| `"denied"` | `decision` — the engine [`Decision`](#decision) |
+| `"error"` | `cause` — the thrown value from a loader or the engine |
+
+---
+
+## AuthorizeOptions
+
+Hooks for [`authorize()`](./middleware.md): `engine`, `getSubject`, optional `getResourceContext` / `getTenantId` / `onAllow`, and `onDeny` (must throw). See the [NestJS guide](../guides/nestjs.md).
+
+---
+
 ## Related
 
 - [AccessEngine](./access-engine.md)

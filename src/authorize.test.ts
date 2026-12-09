@@ -102,8 +102,8 @@ describe("authorize", () => {
       const { options } = setup();
       const denial = await refusal(authorize({ user: member }, meta, options));
       expect(denial.reason).toBe("denied");
-      expect(denial.decision?.allowed).toBe(false);
-      expect(denial.cause).toBeUndefined();
+      if (denial.reason !== "denied") throw new Error("expected denied");
+      expect(denial.decision.allowed).toBe(false);
     });
 
     it("reports error with the original cause when the subject loader throws", async () => {
@@ -115,6 +115,7 @@ describe("authorize", () => {
       });
       const denial = await refusal(authorize({}, meta, options));
       expect(denial.reason).toBe("error");
+      if (denial.reason !== "error") throw new Error("expected error");
       expect(denial.cause).toBe(boom);
     });
 
@@ -148,9 +149,9 @@ describe("authorize", () => {
         getResourceContext: () => {
           throw new NotFound("invoice not found");
         },
-        onDeny: ({ reason, cause }) => {
-          if (reason === "error" && cause instanceof NotFound) throw cause;
-          throw new Refused({ reason, cause });
+        onDeny: (denial) => {
+          if (denial.reason === "error" && denial.cause instanceof NotFound) throw denial.cause;
+          throw new Refused(denial);
         },
       });
       await expect(authorize({ user: admin }, meta, options)).rejects.toBeInstanceOf(NotFound);
@@ -228,6 +229,31 @@ describe("authorize", () => {
       const async_ = setup({ onAllow: () => Promise.reject(new Error("audit down")) });
       await expect(authorize({ user: admin }, meta, sync.options)).resolves.toBe(true);
       await expect(authorize({ user: admin }, meta, async_.options)).resolves.toBe(true);
+    });
+
+    it("reports an onAllow failure to onAllowError without changing the outcome", async () => {
+      const failure = new Error("audit down");
+      const onAllowError = vi.fn();
+      const { options } = setup({
+        onAllow: () => Promise.reject(failure),
+        onAllowError,
+      });
+      await expect(authorize({ user: admin }, meta, options)).resolves.toBe(true);
+      expect(onAllowError).toHaveBeenCalledTimes(1);
+      expect(onAllowError.mock.calls[0]![0]).toBe(failure);
+      expect(onAllowError.mock.calls[0]![1].allowed).toBe(true);
+    });
+
+    it("ignores a throwing onAllowError", async () => {
+      const { options } = setup({
+        onAllow: () => {
+          throw new Error("audit down");
+        },
+        onAllowError: () => {
+          throw new Error("logger down");
+        },
+      });
+      await expect(authorize({ user: admin }, meta, options)).resolves.toBe(true);
     });
 
     it("is not called for a refusal", async () => {

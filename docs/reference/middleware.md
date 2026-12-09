@@ -18,7 +18,7 @@ HTTP route guards that call sync [`evaluate()`](./access-engine.md#methods) befo
 | `middleware/nestjs` | `createAuthorizeDecorator`, `createAuthGuard` | Engine + getters |
 | `@siremzam/sentinel` | `authorize` | Engine + loaders + `onDeny`; for a guard you write yourself (see the [NestJS guide](../guides/nestjs.md)) |
 
-All guards use sync `evaluate()` unless you wrap async evaluation yourself.
+Framework `guard()` / `createAuthGuard()` use sync `evaluate()`. `authorize()` always uses `evaluateAsync()`.
 
 ---
 

@@ -104,15 +104,43 @@ describe("NestJS integration", () => {
       expect(getAuthorizeMetadata(Plain, () => 1)).toBeUndefined();
     });
 
-    it("leaves an accessor alone: there is no function to key metadata on", () => {
+    it("throws on a getter, which is never a route handler", () => {
+      expect(() => {
+        class TestController {
+          @Authorize("invoice:read", "invoice")
+          get list() {
+            return [];
+          }
+        }
+        void TestController;
+      }).toThrow(/method or a class/);
+    });
+
+    it("throws on a setter-only property", () => {
+      expect(() => {
+        class TestController {
+          @Authorize("invoice:read", "invoice")
+          set value(_v: number) {
+            /* no getter */
+          }
+        }
+        void TestController;
+      }).toThrow(/method or a class/);
+    });
+
+    it("freezes stored metadata so later mutation cannot change checks", () => {
       class TestController {
-        @Authorize("invoice:read", "invoice")
-        get value() {
-          return 1;
+        @Authorize("invoice:approve", "invoice")
+        approve() {
+          return "approved";
         }
       }
 
-      expect(new TestController().value).toBe(1);
+      const meta = getAuthorizeMetadata(new TestController().approve)!;
+      expect(() => {
+        (meta as { action: string }).action = "invoice:read";
+      }).toThrow();
+      expect(meta.action).toBe("invoice:approve");
     });
 
     it("returns undefined for undecorated methods", () => {
@@ -212,6 +240,32 @@ describe("NestJS integration", () => {
       };
 
       expect(guard.canActivate(mockContext as never)).toBe(false);
+    });
+
+    it("denies unannotated routes only when denyUnannotated is set", () => {
+      const engine = new AccessEngine<TestSchema>({ schema });
+      class Plain {
+        health() {
+          return "ok";
+        }
+      }
+      const ctx = {
+        switchToHttp: () => ({
+          getRequest: () => ({ user: { id: "u", roles: [{ role: "admin" }] } }),
+          getResponse: () => ({}),
+        }),
+        getHandler: () => Plain.prototype.health,
+        getClass: () => Plain,
+      };
+      const getSubject = (req: Record<string, unknown>) => req["user"] as Subject<TestSchema>;
+      const open = new (createAuthGuard<TestSchema>({ engine, getSubject }))();
+      const closed = new (createAuthGuard<TestSchema>({
+        engine,
+        getSubject,
+        denyUnannotated: true,
+      }))();
+      expect(open.canActivate(ctx as never)).toBe(true);
+      expect(closed.canActivate(ctx as never)).toBe(false);
     });
 
     it("allows when no metadata is set (unprotected endpoint)", () => {

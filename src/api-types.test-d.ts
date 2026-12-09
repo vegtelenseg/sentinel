@@ -74,8 +74,10 @@ authorize<AppSchema, AppRequest>(
     getSubject: (req) => req.user,
     getResourceContext: async (req) => ({ id: req.params.id }),
     getTenantId: () => "acme",
-    onDeny: ({ reason, cause }) => {
-      throw new Error(`${reason}: ${String(cause)}`);
+    onDeny: (denial) => {
+      if (denial.reason === "error") throw new Error(String(denial.cause));
+      if (denial.reason === "denied") throw new Error(denial.decision.reason);
+      throw new Error(denial.reason);
     },
     onAllow: async (decision) => {
       void decision.matchedRule;
@@ -111,3 +113,20 @@ if (stored) {
     },
   });
 }
+
+authorize<AppSchema, AppRequest>(
+  { params: { id: "1" } },
+  { action: "invoice:approve", resource: "invoice" },
+  {
+    engine,
+    getSubject: () => undefined,
+    onDeny: (denial) => {
+      if (denial.reason === "denied") {
+        void denial.decision.allowed;
+        // @ts-expect-error cause exists only when reason is "error"
+        void denial.cause;
+      }
+      throw new Error("refused");
+    },
+  },
+);

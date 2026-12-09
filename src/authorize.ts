@@ -16,14 +16,13 @@ export interface AuthorizeMeta<S extends SchemaDefinition> {
 }
 
 /**
- * Why a request was refused. `decision` is set only when the engine evaluated it;
- * `cause` is set only when `reason` is `"error"`.
+ * Why a request was refused. Narrow on `reason`:
+ * `"denied"` always has `decision`; `"error"` always has `cause`.
  */
-export interface Denial<S extends SchemaDefinition> {
-  reason: "unauthenticated" | "denied" | "error";
-  decision?: Decision<S>;
-  cause?: unknown;
-}
+export type Denial<S extends SchemaDefinition> =
+  | { reason: "unauthenticated" }
+  | { reason: "denied"; decision: Decision<S> }
+  | { reason: "error"; cause: unknown };
 
 export interface AuthorizeOptions<S extends SchemaDefinition, Req> {
   engine: AccessEngine<S>;
@@ -50,6 +49,12 @@ export interface AuthorizeOptions<S extends SchemaDefinition, Req> {
    * Awaiting it adds latency to the request.
    */
   onAllow?: (decision: Decision<S>) => MaybePromise<void>;
+  /**
+   * Called when `onAllow` throws or rejects, so a broken audit sink is visible
+   * (log it, bump a metric). It never changes the outcome, and if it throws too
+   * that is ignored as well.
+   */
+  onAllowError?: (error: unknown, decision: Decision<S>) => void;
 }
 
 type Outcome<S extends SchemaDefinition> =
@@ -81,8 +86,13 @@ export async function authorize<S extends SchemaDefinition, Req>(
 
   try {
     await options.onAllow?.(outcome.decision);
-  } catch {
+  } catch (error) {
     // Auditing must not reverse an authorization decision.
+    try {
+      options.onAllowError?.(error, outcome.decision);
+    } catch {
+      // Neither may the reporting of an audit failure.
+    }
   }
   return true;
 }

@@ -67,8 +67,10 @@ export class PolicyGuard implements CanActivate {
         if (!invoice) throw new NotFoundException();
         return invoice;
       },
-      onDeny: ({ reason, cause }) => {
-        if (reason === "error" && cause instanceof NotFoundException) throw cause;
+      onDeny: (denial) => {
+        if (denial.reason === "error" && denial.cause instanceof NotFoundException) {
+          throw denial.cause;
+        }
         throw new ForbiddenException("You cannot perform this action");
       },
     });
@@ -81,9 +83,12 @@ export class PolicyGuard implements CanActivate {
 ### Behaviour
 
 - **Fails closed.** An error from `getSubject`, `getResourceContext` or the engine is a refusal with `reason: "error"` and the original error in `cause`. An error never results in an allow.
-- **A refusal is not always a 403.** `onDeny` receives `{ reason, decision?, cause? }` (`"unauthenticated"`, `"denied"` or `"error"`) and must throw. Map a loader's `NotFoundException` to a 404 there, as above.
+- **A refusal is not always a 403.** `onDeny` receives a [`Denial`](../reference/types.md#denial) — a discriminated union: `"unauthenticated"`, `"denied"` (with `decision`), or `"error"` (with `cause`). Map a loader's `NotFoundException` to a 404 there, as above.
+- **`@Authorize` is a method or class decorator.** On a getter or setter it throws at decoration time: an accessor is never a route handler, so the metadata would not be read. Stored metadata is frozen.
+- **Decorator order matters.** Metadata is keyed on the method that exists when `@Authorize` runs. A decorator applied *above* it that wraps the method hides the metadata from the guard, and a route with no metadata is allowed. List `@Authorize` first (outermost), or pass `denyUnannotated: true` to `createAuthGuard()` so a missing annotation is a denial, and mark public routes explicitly.
+- **Guard error handling differs from `authorize()`.** In the guard, an error from `getSubject` propagates (Nest answers 500) while one from `getResourceContext` or the engine is a 403; both deny. `authorize()` sends every error to `onDeny` as `reason: "error"`.
 - **`onDeny`'s exception reaches the caller unchanged.** It is called after evaluation, not inside it, so it is never caught and reported as an evaluation error.
-- **`onAllow` is a best-effort audit hook.** It may be async and is awaited, so a write completes and a rejection cannot go unhandled. A failure never changes the outcome. Awaiting it adds latency to the request.
+- **`onAllow` is a best-effort audit hook.** It may be async and is awaited, so a write completes and a rejection cannot go unhandled. A failure never changes the outcome, and is dropped unless you pass `onAllowError(error, decision)` to log it or raise an alert. Awaiting it adds latency to the request.
 - **`onDeny` must throw.** If it returns, `authorize()` throws its own error rather than resolve, so a refused request is never let through.
 - **Loaders may be sync or async.**
 
