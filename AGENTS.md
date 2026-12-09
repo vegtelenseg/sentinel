@@ -59,7 +59,8 @@ npm install @siremzam/sentinel
 | `@siremzam/sentinel/middleware/express` | `guard()` |
 | `@siremzam/sentinel/middleware/fastify` | `guard()` |
 | `@siremzam/sentinel/middleware/hono` | `guard()` |
-| `@siremzam/sentinel/middleware/nestjs` | `SentinelGuard`, decorators |
+| `@siremzam/sentinel/middleware/nestjs` | `createAuthGuard`, `createAuthorizeDecorator` (method or class), `getAuthorizeMetadata` |
+| `@siremzam/sentinel` | `authorize()`: framework-agnostic decision core for a guard you write yourself (DI, async loaders, own exception) |
 | `@siremzam/sentinel/server` | `createAuthServer()` HTTP microservice |
 
 Node ≥ 18. ESM + CJS. `sideEffects: false`.

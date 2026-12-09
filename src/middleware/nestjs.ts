@@ -1,4 +1,5 @@
 import type { AccessEngine } from "../engine.js";
+import type { AuthorizeMeta } from "../authorize.js";
 import type { SchemaDefinition, InferAction, InferResource, Subject, ResourceContext } from "../types.js";
 
 /**
@@ -38,26 +39,40 @@ export interface AuthorizeMetadata {
 const metadataStore = new WeakMap<object, AuthorizeMetadata>();
 
 /**
- * Retrieve stored authorization metadata for a handler or class.
+ * Retrieve stored authorization metadata. Targets are checked in order, so
+ * pass the handler before the class: a method-level decorator wins.
+ *
+ * A class target also inherits from its base classes, so a subclass of a
+ * decorated controller stays protected. Without that, "no metadata" would read
+ * as "allow" for every subclass.
  */
-export function getAuthorizeMetadata(
-  ...targets: object[]
-): AuthorizeMetadata | undefined {
+export function getAuthorizeMetadata<
+  S extends SchemaDefinition = SchemaDefinition,
+>(...targets: object[]): AuthorizeMeta<S> | undefined {
   for (const target of targets) {
-    const meta = metadataStore.get(target);
-    if (meta) return meta;
+    for (
+      let current: object | null = target;
+      current && current !== Function.prototype && current !== Object.prototype;
+      current = Object.getPrototypeOf(current) as object | null
+    ) {
+      const meta = metadataStore.get(current);
+      if (meta) return meta as AuthorizeMeta<S>;
+    }
   }
   return undefined;
 }
 
 /**
- * Creates a method decorator that stores authorization metadata.
+ * Creates a decorator that stores authorization metadata on a method or a
+ * whole controller class. A method-level decorator wins over the class-level
+ * one: `getAuthorizeMetadata(handler, cls)` checks the handler first.
  *
  * Usage in a NestJS controller:
  * ```ts
  * const Authorize = createAuthorizeDecorator<MySchema>();
  *
  * @Controller("invoices")
+ * @Authorize("invoice:read", "invoice")
  * class InvoiceController {
  *   @Post(":id/approve")
  *   @Authorize("invoice:approve", "invoice")
@@ -69,16 +84,25 @@ export function createAuthorizeDecorator<S extends SchemaDefinition>() {
   return function Authorize(
     action: InferAction<S>,
     resource: InferResource<S>,
-  ): MethodDecorator {
-    return (_target, _propertyKey, descriptor: PropertyDescriptor) => {
-      if (!descriptor?.value) return descriptor;
-      const metadata: AuthorizeMetadata = {
-        action: action as string,
-        resource: resource as string,
-      };
-      metadataStore.set(descriptor.value as object, metadata);
-      return descriptor;
+  ): ClassDecorator & MethodDecorator {
+    const metadata: AuthorizeMetadata = {
+      action: action as string,
+      resource: resource as string,
     };
+    const decorator = (
+      target: object,
+      _propertyKey?: string | symbol,
+      descriptor?: PropertyDescriptor,
+    ) => {
+      if (descriptor) {
+        // An accessor has no function to key the metadata on.
+        if (descriptor.value) metadataStore.set(descriptor.value as object, metadata);
+        return descriptor;
+      }
+      metadataStore.set(target, metadata);
+      return undefined;
+    };
+    return decorator as ClassDecorator & MethodDecorator;
   };
 }
 

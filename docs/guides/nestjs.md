@@ -32,7 +32,66 @@ app.useGlobalGuards(new AuthGuard());
 
 No dependency on `@nestjs/common` metadata beyond what your app already uses. Metadata is stored in a WeakMap — no `reflect-metadata` requirement from Sentinel.
 
-For async conditions, call `evaluateAsync()` inside the handler — see [Async conditions](./async-conditions.md).
+`createAuthGuard()` is sync and returns a plain class, so it cannot take injected services. For async conditions, an async subject or resource lookup, dependency injection, or your own exception, write your own guard on `authorize()` (next section).
+
+## Your own guard with `authorize()`
+
+`authorize()` is the framework-agnostic decision core: it resolves the subject and the resource context, runs `evaluateAsync()`, and reports the outcome. You own the guard class (so Nest injects whatever you need), the request lifecycle, and the exception a refusal becomes.
+
+```typescript
+import { authorize } from "@siremzam/sentinel";
+import {
+  createAuthorizeDecorator,
+  getAuthorizeMetadata,
+} from "@siremzam/sentinel/middleware/nestjs";
+
+export const Authorize = createAuthorizeDecorator<AppSchema>();
+
+@Injectable()
+export class PolicyGuard implements CanActivate {
+  constructor(
+    private readonly engine: AccessEngine<AppSchema>,
+    private readonly invoices: InvoiceRepository, // injected
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    // Handler first, then class: a method-level @Authorize wins.
+    const meta = getAuthorizeMetadata<AppSchema>(context.getHandler(), context.getClass());
+    if (!meta) return true;
+
+    return authorize(context.switchToHttp().getRequest(), meta, {
+      engine: this.engine,
+      getSubject: (req) => req.user,
+      getResourceContext: async (req) => {
+        const invoice = await this.invoices.findById(req.params.id);
+        if (!invoice) throw new NotFoundException();
+        return invoice;
+      },
+      onDeny: ({ reason, cause }) => {
+        if (reason === "error" && cause instanceof NotFoundException) throw cause;
+        throw new ForbiddenException("You cannot perform this action");
+      },
+    });
+  }
+}
+```
+
+`@Authorize` works on a method or on the whole controller. A method-level one overrides the class-level one, and a subclass of a decorated controller inherits its class-level rule.
+
+### Behaviour
+
+- **Fails closed.** An error from `getSubject`, `getResourceContext` or the engine is a refusal with `reason: "error"` and the original error in `cause`. An error never results in an allow.
+- **A refusal is not always a 403.** `onDeny` receives `{ reason, decision?, cause? }` (`"unauthenticated"`, `"denied"` or `"error"`) and must throw. Map a loader's `NotFoundException` to a 404 there, as above.
+- **`onDeny`'s exception reaches the caller unchanged.** It is called after evaluation, not inside it, so it is never caught and reported as an evaluation error.
+- **`onAllow` is a best-effort audit hook.** It may be async and is awaited, so a write completes and a rejection cannot go unhandled. A failure never changes the outcome. Awaiting it adds latency to the request.
+- **`onDeny` must throw.** If it returns, `authorize()` throws its own error rather than resolve, so a refused request is never let through.
+- **Loaders may be sync or async.**
+
+### The resource loader contract
+
+A loader must tell "the resource exists but has nothing to read" apart from "the resource does not exist": return `{}` for the first, **throw** for the second.
+
+Sentinel cannot make that distinction, because an empty context is a legitimate input for some decisions. If a loader returns `{}` for a missing record, a rule with no conditions (for example "admins may delete invoices") will allow the request.
 
 ---
 

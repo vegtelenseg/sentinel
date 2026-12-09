@@ -2,6 +2,8 @@ export { AccessEngine } from "./engine.js";
 export type { AccessEngineOptions } from "./engine.js";
 export { RuleBuilder, allow, deny, createPolicyFactory } from "./policy-builder.js";
 export { RoleHierarchy } from "./role-hierarchy.js";
+export { authorize } from "./authorize.js";
+export type { AuthorizeMeta, AuthorizeOptions, Denial } from "./authorize.js";
 export {
   ConditionRegistry,
   exportRules,

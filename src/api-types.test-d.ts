@@ -1,4 +1,5 @@
-import { AccessEngine, createPolicyFactory, RoleHierarchy } from "./index.js";
+import { getAuthorizeMetadata } from "./middleware/nestjs.js";
+import { AccessEngine, authorize, createPolicyFactory, RoleHierarchy } from "./index.js";
 import type { SchemaDefinition, Subject } from "./types.js";
 
 interface AppSchema extends SchemaDefinition {
@@ -62,3 +63,51 @@ hierarchy.resolve("admin");
 
 // @ts-expect-error 1.0 method is define(role, inheritsFrom[]), not add()
 hierarchy.add("admin", "member");
+
+type AppRequest = { user?: Subject<AppSchema>; params: { id: string } };
+
+authorize<AppSchema, AppRequest>(
+  { params: { id: "1" } },
+  { action: "invoice:approve", resource: "invoice" },
+  {
+    engine,
+    getSubject: (req) => req.user,
+    getResourceContext: async (req) => ({ id: req.params.id }),
+    getTenantId: () => "acme",
+    onDeny: ({ reason, cause }) => {
+      throw new Error(`${reason}: ${String(cause)}`);
+    },
+    onAllow: async (decision) => {
+      void decision.matchedRule;
+    },
+  },
+);
+
+authorize<AppSchema, AppRequest>(
+  { params: { id: "1" } },
+  // @ts-expect-error not a schema action
+  { action: "invoice:nope", resource: "invoice" },
+  { engine, getSubject: () => undefined, onDeny: () => { throw new Error("x"); } },
+);
+
+authorize<AppSchema, AppRequest>(
+  { params: { id: "1" } },
+  { action: "invoice:approve", resource: "invoice" },
+  {
+    engine,
+    getSubject: () => undefined,
+    // @ts-expect-error onDeny must throw: returning normally would let a refusal through
+    onDeny: () => undefined,
+  },
+);
+
+const stored = getAuthorizeMetadata<AppSchema>(class {});
+if (stored) {
+  authorize<AppSchema, AppRequest>({ params: { id: "1" } }, stored, {
+    engine,
+    getSubject: () => undefined,
+    onDeny: () => {
+      throw new Error("refused");
+    },
+  });
+}
